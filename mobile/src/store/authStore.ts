@@ -89,6 +89,15 @@ export const useAuthStore = create<AuthState>()(
         // Via setState (e não mutando `state`) para que os componentes já montados
         // re-renderizem; marcado mesmo em caso de falha, senão a UI fica presa no loading.
         useAuthStore.setState({ hydrated: true });
+
+        // Revalida a sessão restaurada: token vencido sem renovação possível encerra a sessão
+        // pelo interceptor; falha de rede mantém a sessão local (o usuário pode estar offline).
+        if (state?.token) {
+          authService
+            .me()
+            .then((user) => useAuthStore.setState({ user }))
+            .catch(() => undefined);
+        }
       },
     }
   )

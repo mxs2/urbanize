@@ -415,6 +415,87 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+    patch:
+      tags: [Demandas]
+      summary: Edita uma demanda
+      description: |
+        Todos os campos são opcionais, mas ao menos um é exigido. O cidadão só edita a
+        própria demanda enquanto ela está `registrada` ou `em_analise` (409 depois disso);
+        o gestor edita qualquer uma do seu escopo. A edição entra no histórico.
+      parameters:
+        - $ref: "#/components/parameters/DemandId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              minProperties: 1
+              properties:
+                titulo: { type: string, minLength: 3 }
+                descricao: { type: string, minLength: 5 }
+                categoria: { $ref: "#/components/schemas/DemandCategory" }
+                prioridade: { $ref: "#/components/schemas/DemandPriority" }
+                telefoneSolicitante: { type: string }
+                imagemUrl: { type: string }
+                endereco:
+                  type: object
+                  description: Só os campos enviados são alterados
+                  properties:
+                    endereco: { type: string, minLength: 3 }
+                    bairro: { type: string }
+                    cidade: { type: string }
+                    referencia: { type: string }
+                    latitude: { type: number }
+                    longitude: { type: number }
+            example: { titulo: Buraco grande na rua, prioridade: alta }
+      responses:
+        "200":
+          description: Demanda atualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DemandEnvelope"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Demanda já em tratamento (só o gestor pode alterar)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { success: false, error: { code: DEMAND_LOCKED, message: A demanda já está em tratamento e não pode mais ser editada. } }
+        "422":
+          $ref: "#/components/responses/ValidationError"
+    delete:
+      tags: [Demandas]
+      summary: Exclui uma demanda
+      description: |
+        Mesma regra da edição: o cidadão só exclui enquanto a demanda está `registrada`
+        ou `em_analise`; o gestor exclui qualquer uma do seu escopo.
+      parameters:
+        - $ref: "#/components/parameters/DemandId"
+      responses:
+        "200":
+          description: Demanda excluída
+          content:
+            application/json:
+              example: { success: true, data: null }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Demanda já em tratamento (só o gestor pode alterar)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { success: false, error: { code: DEMAND_LOCKED, message: A demanda já está em tratamento e não pode mais ser editada. } }
 
   /demands/{id}/status:
     patch:

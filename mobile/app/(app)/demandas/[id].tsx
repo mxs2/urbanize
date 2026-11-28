@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Image, ScrollView, Text, View } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { useDemandStore } from "@/store/demandStore";
@@ -37,7 +37,9 @@ function InfoRow({ icon, text }: { icon: "location-outline" | "pricetag-outline"
 export default function DemandDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { ready, user } = useRoleGuard(["cidadao", "gestor"]);
-  const { selected, loading, saving, error, offlineSince, fetchDemandById, updateDemandStatus } = useDemandStore();
+  const { selected, loading, saving, error, offlineSince, fetchDemandById, updateDemandStatus, deleteDemand } =
+    useDemandStore();
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
   const [observacao, setObservacao] = useState("");
   const [actionError, setActionError] = useState<string>();
   const [feedback, setFeedback] = useState<string>();
@@ -68,6 +70,19 @@ export default function DemandDetail() {
       setObservacao("");
     } catch (err) {
       setActionError(errorMessage(err, "Não foi possível atualizar a demanda."));
+    }
+  };
+
+  // Espelha a regra do backend: cidadão só exclui enquanto a demanda não foi tratada.
+  const canDelete = isGestor || ["registrada", "em_analise"].includes(selected.status);
+
+  const handleDelete = async () => {
+    setActionError(undefined);
+    try {
+      await deleteDemand(selected.id);
+      router.replace("/demandas");
+    } catch (err) {
+      setActionError(errorMessage(err, "Não foi possível excluir a demanda."));
     }
   };
 
@@ -107,6 +122,30 @@ export default function DemandDetail() {
         <SectionTitle title="Histórico" />
         <DemandTimeline historico={selected.historico} />
       </View>
+
+      {canDelete && !offlineSince ? (
+        confirmandoExclusao ? (
+          <Card className="gap-2">
+            <Text className="text-[15px] text-ink">Esta ação não pode ser desfeita. Deseja excluir a demanda?</Text>
+            {actionError && !isGestor ? <ErrorState testID="erro-exclusao" message={actionError} /> : null}
+            <Button
+              testID="btn-confirmar-exclusao-demanda"
+              label="Excluir definitivamente"
+              variant="danger"
+              onPress={handleDelete}
+              loading={saving}
+            />
+            <Button label="Cancelar" variant="ghost" onPress={() => setConfirmandoExclusao(false)} />
+          </Card>
+        ) : (
+          <Button
+            testID="btn-excluir-demanda"
+            label="Excluir demanda"
+            variant="outline"
+            onPress={() => setConfirmandoExclusao(true)}
+          />
+        )
+      ) : null}
 
       {isGestor && !offlineSince ? (
         <Card className="gap-1">

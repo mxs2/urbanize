@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { isOfflineError } from "@/services/api";
 import { demandCache } from "@/services/demandCache";
+import type { DemandUpdatePayload } from "@/services/api";
 import { demandService } from "@/services/demandService";
 import { notifications } from "@/services/notifications";
 import { useAuthStore } from "@/store/authStore";
@@ -30,6 +31,8 @@ interface DemandState {
   syncInBackground: () => Promise<void>;
   createDemand: (payload: NewDemandInput) => Promise<Demand>;
   updateDemandStatus: (id: string, status: Demand["status"], observacaoGestor?: string) => Promise<void>;
+  updateDemand: (id: string, payload: DemandUpdatePayload) => Promise<void>;
+  deleteDemand: (id: string) => Promise<void>;
   setFilters: (filters: FilterState) => void;
   clearFilters: () => void;
   reset: () => void;
@@ -130,6 +133,30 @@ export const useDemandStore = create<DemandState>((set, get) => ({
       set({
         demands: get().demands.map((d) => (d.id === id ? updated : d)),
         selected: get().selected?.id === id ? updated : get().selected,
+      });
+    } finally {
+      set({ saving: false });
+    }
+  },
+  async updateDemand(id, payload) {
+    set({ saving: true });
+    try {
+      const updated = await demandService.update(id, payload);
+      set({
+        demands: get().demands.map((d) => (d.id === id ? updated : d)),
+        selected: get().selected?.id === id ? updated : get().selected,
+      });
+    } finally {
+      set({ saving: false });
+    }
+  },
+  async deleteDemand(id) {
+    set({ saving: true });
+    try {
+      await demandService.remove(id);
+      set({
+        demands: get().demands.filter((d) => d.id !== id),
+        selected: get().selected?.id === id ? undefined : get().selected,
       });
     } finally {
       set({ saving: false });

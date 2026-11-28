@@ -12,6 +12,10 @@ interface ApiResponse<T> {
   data: T;
 }
 
+export type DemandUpdatePayload = Partial<
+  Pick<Demand, "titulo" | "descricao" | "categoria" | "prioridade" | "imagemUrl">
+> & { endereco?: Partial<Demand["endereco"]> };
+
 interface ApiErrorResponse {
   success: false;
   error?: {
@@ -145,6 +149,13 @@ export const api = {
   getDemandById: (id: string) => call(() => http.get<ApiResponse<Demand>>(`/demands/${id}`)),
 
   createDemand: (payload: NewDemandInput) => call(() => http.post<ApiResponse<Demand>>("/demands", payload)),
+
+  updateDemand: (id: string, payload: DemandUpdatePayload) =>
+    call(() => http.patch<ApiResponse<Demand>>(`/demands/${id}`, payload)),
+
+  deleteDemand: async (id: string): Promise<void> => {
+    await call(() => http.delete<ApiResponse<null>>(`/demands/${id}`));
+  },
 
   updateDemandStatus: (id: string, status: Demand["status"], observacaoGestor?: string) =>
     call(() => http.patch<ApiResponse<Demand>>(`/demands/${id}/status`, { status, observacaoGestor })),
