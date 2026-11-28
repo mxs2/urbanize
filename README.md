@@ -1,5 +1,7 @@
 # Urbanize
 
+[![Regressão](https://github.com/mxs2/urbanize/actions/workflows/regressao.yml/badge.svg?branch=main&event=schedule)](https://github.com/mxs2/urbanize/actions/workflows/regressao.yml) [![Manutenção da TAS](https://github.com/mxs2/urbanize/actions/workflows/manutencao.yml/badge.svg)](https://github.com/mxs2/urbanize/actions/workflows/manutencao.yml) · Política de manutenção dos testes: [docs/tas.md](docs/tas.md)
+
 App para registrar e acompanhar problemas urbanos (buraco na rua, poste caído, lixo
 acumulado). O cidadão fotografa o problema e marca o local pelo GPS; a prefeitura recebe a
 demanda já classificada, encaminha ao órgão responsável e atualiza o status. A cada mudança

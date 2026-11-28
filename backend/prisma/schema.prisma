@@ -84,6 +84,7 @@ model User {
   demands       Demand[]
   refreshTokens RefreshToken[]
   pushTokens    PushToken[]
+  notificacoes  Notification[]
 }
 
 /// Sessão renovável (RS04). Guarda só o hash do token; a família identifica um login.
@@ -146,7 +147,8 @@ model Demand {
   user      User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
   organId   String?
   organ     Organ?          @relation(fields: [organId], references: [id], onDelete: SetNull)
-  historico DemandHistory[]
+  historico    DemandHistory[]
+  notificacoes Notification[]
 
   @@index([status])
   @@index([categoria])
@@ -165,6 +167,21 @@ model DemandHistory {
   demand   Demand @relation(fields: [demandId], references: [id], onDelete: Cascade)
 
   @@index([demandId])
+}
+
+// Aviso ao cidadão (dentro do app) quando o gestor muda o status de uma demanda dele.
+model Notification {
+  id        String   @id @default(cuid())
+  mensagem  String
+  lida      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  userId   String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  demandId String
+  demand   Demand @relation(fields: [demandId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model MetricsSnapshot {
