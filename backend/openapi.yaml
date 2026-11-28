@@ -540,6 +540,40 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /notifications:
+    get:
+      tags: [Notificações]
+      summary: Lista os avisos do usuário logado
+      description: Avisos de mudança de status das demandas do usuário, do mais recente para o mais antigo.
+      responses:
+        "200":
+          description: Lista de avisos
+          content:
+            application/json:
+              example:
+                success: true
+                data:
+                  - id: "clx0aviso0001"
+                    demandId: "clx0demanda0001"
+                    mensagem: 'Sua demanda URB-12345 mudou para "Encaminhada".'
+                    lida: false
+                    criadaEm: "2026-11-28T15:00:00.000Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /notifications/read-all:
+    patch:
+      tags: [Notificações]
+      summary: Marca todos os avisos do usuário como lidos
+      responses:
+        "200":
+          description: Quantidade de avisos atualizados
+          content:
+            application/json:
+              example: { success: true, data: { atualizadas: 2 } }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
   /notifications/token:
     post:
       tags: [Notificações]

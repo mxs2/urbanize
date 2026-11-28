@@ -6,9 +6,10 @@ const E2E_TITULO_PREFIXES = [
   "Lâmpada queimada - teste e2e triagem",
   "Vazamento de esgoto - teste e2e triagem ui",
   "Filtro status - teste e2e",
+  "Aviso status - teste e2e",
 ];
 
-const E2E_CADASTRO_EMAIL_PREFIXES = ["novo12-", "filtro62-", "fluxo-"];
+const E2E_CADASTRO_EMAIL_PREFIXES = ["novo12-", "filtro62-", "fluxo-", "aviso78-"];
 
 const cadastrosE2E = {
   OR: E2E_CADASTRO_EMAIL_PREFIXES.map((prefix) => ({ email: { startsWith: prefix, endsWith: "@urbanize.test" } })),

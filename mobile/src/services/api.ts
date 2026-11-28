@@ -26,6 +26,14 @@ export const resolveImageUrl = (imagemUrl?: string) => {
 };
 
 /** Foto a enviar: `uri` no app nativo, `file` (File do navegador) na web. */
+export interface Notificacao {
+  id: string;
+  demandId: string;
+  mensagem: string;
+  lida: boolean;
+  criadaEm: string;
+}
+
 export interface PhotoUpload {
   uri: string;
   name: string;
@@ -166,6 +174,12 @@ export const api = {
   },
 
   getOrgans: () => call(() => http.get<ApiResponse<Organ[]>>("/organs")),
+
+  getNotifications: () => call(() => http.get<ApiResponse<Notificacao[]>>("/notifications")),
+
+  markNotificationsRead: async (): Promise<void> => {
+    await call(() => http.patch<ApiResponse<{ atualizadas: number }>>("/notifications/read-all"));
+  },
 
   registerPushToken: (token: string, platform: string) =>
     call(() => http.post<ApiResponse<{ token: string }>>("/notifications/token", { token, platform })),
