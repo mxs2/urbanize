@@ -1,13 +1,18 @@
 import cookieParser from "cookie-parser";
 import cors from "cors";
 import express from "express";
-import path from "path";
-import { isOriginAllowed } from "./config/env";
+import { env, isOriginAllowed } from "./config/env";
+import { requireHttps } from "./middlewares/httpsMiddleware";
+import { uploadRateLimit } from "./middlewares/rateLimitMiddleware";
+import { serveUpload } from "./middlewares/uploadAccessMiddleware";
 import { errorMiddleware, notFoundMiddleware } from "./middlewares/errorMiddleware";
 import { routes } from "./routes";
 import "./types";
 
 export const app = express();
+
+app.set("trust proxy", env.trustProxy);
+app.use(requireHttps);
 
 app.use(
   cors({
@@ -18,8 +23,8 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-// Servir imagens enviadas pelos usuários
-app.use("/uploads", express.static(path.resolve(process.cwd(), "uploads")));
+// Fotos têm dados pessoais: só com link assinado e temporário (RS10).
+app.use("/uploads", uploadRateLimit, serveUpload);
 
 app.get("/", (_req, res) => res.redirect("/api"));
 app.use("/api", routes);

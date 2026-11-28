@@ -2,6 +2,8 @@
 
 Detalha como cada critério do acompanhamento foi implementado no Urbanize, onde está o código e como foi verificado.
 
+> **Atualização (2026-11-28):** o tratamento de 401 descrito na seção 3 foi substituído pelo fluxo de renovação de sessão da `main` (refresh token em [`api.ts`](../mobile/src/services/api.ts) e `publishSession` em [`session.ts`](../mobile/src/services/session.ts)): um 401 primeiro tenta renovar o token e só encerra a sessão se a renovação falhar. `setUnauthorizedHandler` não existe mais. A exclusão de demanda no app usa confirmação na própria tela, em vez de `Alert`, para funcionar também na web.
+
 **Legenda:** ✅ completo
 
 ## Resumo

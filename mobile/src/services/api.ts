@@ -1,9 +1,11 @@
 import axios, { AxiosError } from "axios";
-import { getAuthToken, notifyUnauthorized } from "./session";
-import { Demand, DemandCategory, FilterState } from "@/types/demand";
+import { getAuthToken, getRefreshToken, publishSession } from "./session";
+import { API_BASE_URL, SERVER_BASE_URL } from "@/config/env";
+import { Demand, DemandCategory, FilterState, ImageTriage, NewDemandInput } from "@/types/demand";
 import { MetricsSummary } from "@/types/metrics";
-import { User, DemandRole } from "@/types/user";
+import { ProfileChanges, User } from "@/types/user";
 import { Organ } from "@/types/organ";
+import { AuthResult } from "@/types/auth";
 
 interface ApiResponse<T> {
   success: boolean;
@@ -22,14 +24,40 @@ interface ApiErrorResponse {
   };
 }
 
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:4000/api";
-const SERVER_BASE_URL = API_BASE_URL.replace(/\/api\/?$/, "");
+export const resolveImageUrl = (imagemUrl?: string) => {
+  if (!imagemUrl) return undefined;
+  return imagemUrl.startsWith("http") ? imagemUrl : `${SERVER_BASE_URL}${imagemUrl}`;
+};
 
-export const resolveImageUrl = (imagemUrl: string) =>
-  imagemUrl.startsWith("http") ? imagemUrl : `${SERVER_BASE_URL}${imagemUrl}`;
+/** Foto a enviar: `uri` no app nativo, `file` (File do navegador) na web. */
+export interface PhotoUpload {
+  uri: string;
+  name: string;
+  type: string;
+  file?: Blob;
+}
+
+/** Erro de comunicação com a API, com o motivo separado para a UI decidir o que mostrar. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly kind: "offline" | "timeout" | "http",
+    readonly status?: number,
+    readonly code?: string
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export const isOfflineError = (error: unknown) =>
+  error instanceof ApiError && (error.kind === "offline" || error.kind === "timeout");
+
+const REQUEST_TIMEOUT_MS = 15_000;
 
 const http = axios.create({
   baseURL: API_BASE_URL,
+  timeout: REQUEST_TIMEOUT_MS,
 });
 
 http.interceptors.request.use(async (config) => {
@@ -40,173 +68,138 @@ http.interceptors.request.use(async (config) => {
   return config;
 });
 
-// Rotas em que 401 significa "credenciais erradas", não "sessão expirada".
-const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/register", "/auth/logout"];
+/** Nestas rotas um 401 é a resposta final, não um token de acesso vencido. */
+const NO_REFRESH = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
 
-http.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const url: string = error?.config?.url ?? "";
-    const isPublic = PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
-    if (axios.isAxiosError(error) && error.response?.status === 401 && !isPublic) {
-      notifyUnauthorized();
-    }
+let refreshing: Promise<boolean> | null = null;
+
+const renewSession = async (): Promise<boolean> => {
+  const refreshToken = await getRefreshToken();
+  if (!refreshToken) {
+    publishSession(null, null);
+    return false;
+  }
+  try {
+    const { data } = await http.post<ApiResponse<{ token: string; refreshToken: string }>>("/auth/refresh", {
+      refreshToken,
+    });
+    publishSession(data.data.token, data.data.refreshToken);
+    return true;
+  } catch (error) {
+    // Só encerra a sessão se o servidor recusou; falha de rede permite tentar de novo.
+    if ((error as AxiosError).response?.status === 401) publishSession(null, null);
+    return false;
+  }
+};
+
+http.interceptors.response.use(undefined, async (error: AxiosError) => {
+  const config = error.config as (typeof error.config & { retried?: boolean }) | undefined;
+  if (error.response?.status !== 401 || !config || config.retried || NO_REFRESH.includes(config.url ?? "")) {
     throw error;
   }
-);
 
-const unwrap =<T>(response: { data: ApiResponse<T> }) => response.data.data;
+  // Uma única renovação para todas as requisições que falharam juntas: o refresh token é de uso único.
+  refreshing ??= renewSession().finally(() => {
+    refreshing = null;
+  });
+  if (!(await refreshing)) throw error;
+
+  config.retried = true;
+  return http.request(config);
+});
 
 const normalizeError = (error: unknown): never => {
-  if (axios.isAxiosError(error)) {
-    const axiosError = error as AxiosError<ApiErrorResponse>;
-    const message = axiosError.response?.data?.error?.message ?? "Erro ao comunicar com o backend.";
-    throw new Error(message);
+  if (!axios.isAxiosError(error)) throw error;
+
+  const axiosError = error as AxiosError<ApiErrorResponse>;
+  if (axiosError.code === "ECONNABORTED") {
+    throw new ApiError("O servidor demorou para responder. Tente novamente.", "timeout");
+  }
+  if (!axiosError.response) {
+    throw new ApiError("Sem conexão com o servidor. Verifique sua internet.", "offline");
   }
 
-  throw error;
+  // Um 401 que chega aqui já passou pela tentativa de renovação do interceptor.
+  const { status, data } = axiosError.response;
+  const message = data?.error?.message ?? `Erro ao comunicar com o backend (HTTP ${status}).`;
+  throw new ApiError(message, "http", status, data?.error?.code);
+};
+
+/** Executa a chamada, devolve `data` do envelope `{ success, data }` e padroniza o erro. */
+const call = async <T>(request: () => Promise<{ data: ApiResponse<T> }>): Promise<T> => {
+  try {
+    return (await request()).data.data;
+  } catch (error) {
+    return normalizeError(error);
+  }
 };
 
 export const api = {
-  async getDemands(filters: FilterState = {}): Promise<Demand[]> {
-    try {
-      return unwrap(await http.get<ApiResponse<Demand[]>>("/demands", { params: filters }));
-    } catch (error) {
-      return normalizeError(error);
-    }
+  getDemands: (filters: FilterState = {}) =>
+    call(() => http.get<ApiResponse<Demand[]>>("/demands", { params: filters })),
+
+  getDemandById: (id: string) => call(() => http.get<ApiResponse<Demand>>(`/demands/${id}`)),
+
+  createDemand: (payload: NewDemandInput) => call(() => http.post<ApiResponse<Demand>>("/demands", payload)),
+
+  updateDemand: (id: string, payload: DemandUpdatePayload) =>
+    call(() => http.patch<ApiResponse<Demand>>(`/demands/${id}`, payload)),
+
+  deleteDemand: async (id: string): Promise<void> => {
+    await call(() => http.delete<ApiResponse<null>>(`/demands/${id}`));
   },
 
-  async getDemandById(id: string): Promise<Demand | undefined> {
-    try {
-      return unwrap(await http.get<ApiResponse<Demand>>(`/demands/${id}`));
-    } catch (error) {
-      return normalizeError(error);
-    }
+  updateDemandStatus: (id: string, status: Demand["status"], observacaoGestor?: string) =>
+    call(() => http.patch<ApiResponse<Demand>>(`/demands/${id}/status`, { status, observacaoGestor })),
+
+  getMetrics: () => call(() => http.get<ApiResponse<MetricsSummary>>("/metrics/summary")),
+
+  login: (email: string, senha: string) =>
+    call(() => http.post<ApiResponse<AuthResult>>("/auth/login", { email, senha })),
+
+  register: (nome: string, email: string, senha: string, telefone?: string) =>
+    call(() => http.post<ApiResponse<AuthResult>>("/auth/register", { nome, email, senha, telefone })),
+
+  me: async (): Promise<User> => (await call(() => http.get<ApiResponse<{ user: User }>>("/auth/me"))).user,
+
+  updateMe: async (changes: ProfileChanges): Promise<User> =>
+    (await call(() => http.patch<ApiResponse<{ user: User }>>("/auth/me", changes))).user,
+
+  exportMyData: () => call(() => http.get<ApiResponse<unknown>>("/auth/me/dados")),
+
+  deleteMe: async (senha: string): Promise<void> => {
+    await call(() => http.delete<ApiResponse<null>>("/auth/me", { data: { senha } }));
   },
 
-  async createDemand(
-    payload: Omit<Demand, "id" | "protocolo" | "criadaEm" | "atualizadaEm">
-  ): Promise<Demand> {
-    try {
-      return unwrap(await http.post<ApiResponse<Demand>>("/demands", payload));
-    } catch (error) {
-      return normalizeError(error);
-    }
+  logout: async (): Promise<void> => {
+    const refreshToken = await getRefreshToken();
+    await call(() => http.post<ApiResponse<null>>("/auth/logout", refreshToken ? { refreshToken } : {}));
   },
 
-  async updateDemand(id: string, payload: DemandUpdatePayload): Promise<Demand> {
-    try {
-      return unwrap(await http.patch<ApiResponse<Demand>>(`/demands/${id}`, payload));
-    } catch (error) {
-      return normalizeError(error);
-    }
+  getOrgans: () => call(() => http.get<ApiResponse<Organ[]>>("/organs")),
+
+  registerPushToken: (token: string, platform: string) =>
+    call(() => http.post<ApiResponse<{ token: string }>>("/notifications/token", { token, platform })),
+
+  unregisterPushToken: async (token: string): Promise<void> => {
+    await call(() => http.delete<ApiResponse<null>>("/notifications/token", { data: { token } }));
   },
 
-  async deleteDemand(id: string): Promise<void> {
-    try {
-      await http.delete<ApiResponse<null>>(`/demands/${id}`);
-    } catch (error) {
-      return normalizeError(error);
+  uploadImage: (photo: PhotoUpload, categoria?: DemandCategory) => {
+    const formData = new FormData();
+    if (photo.file) {
+      // Web: o FormData do navegador só envia Blob/File; um objeto vira o texto "[object Object]".
+      formData.append("imagem", photo.file, photo.name);
+    } else {
+      // iOS/Android: o FormData do React Native aceita { uri, name, type } como arquivo.
+      formData.append("imagem", { uri: photo.uri, name: photo.name, type: photo.type } as unknown as Blob);
     }
-  },
+    if (categoria) formData.append("categoria", categoria);
 
-  async updateDemandStatus(id: string, status: Demand["status"], observacaoGestor?: string): Promise<Demand> {
-    try {
-      return unwrap(
-        await http.patch<ApiResponse<Demand>>(`/demands/${id}/status`, { status, observacaoGestor })
-      );
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async getMetrics(): Promise<MetricsSummary> {
-    try {
-      return unwrap(await http.get<ApiResponse<MetricsSummary>>("/metrics/summary"));
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async login(email: string, senha: string): Promise<{ user: User; token: string }> {
-    try {
-      return unwrap(
-        await http.post<ApiResponse<{ user: User; token: string }>>("/auth/login", { email, senha })
-      );
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async register(
-    nome: string,
-    email: string,
-    senha: string,
-    telefone?: string,
-    role: DemandRole = "cidadao"
-  ): Promise<{ user: User; token: string }> {
-    try {
-      return unwrap(
-        await http.post<ApiResponse<{ user: User; token: string }>>("/auth/register", {
-          nome,
-          email,
-          senha,
-          telefone,
-          role,
-        })
-      );
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async me(): Promise<User> {
-    try {
-      const data = unwrap(await http.get<ApiResponse<{ user: User }>>("/auth/me"));
-      return data.user;
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async logout(): Promise<void> {
-    try {
-      await http.post<ApiResponse<null>>("/auth/logout");
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async getOrgans(): Promise<Organ[]> {
-    try {
-      return unwrap(await http.get<ApiResponse<Organ[]>>("/organs"));
-    } catch (error) {
-      return normalizeError(error);
-    }
-  },
-
-  async uploadImage(
-    photo: { uri: string; name: string; type: string },
-    categoria?: DemandCategory
-  ): Promise<{ imageUrl: string; triagem: { categoria: DemandCategory; score: number; labels: string[] } }> {
-    try {
-      const formData = new FormData();
-      // React Native's FormData accepts this { uri, name, type } shape for file fields.
-      formData.append("imagem", photo as unknown as Blob);
-      if (categoria) formData.append("categoria", categoria);
-
-      return unwrap(
-        await http.post<
-          ApiResponse<{
-            imageUrl: string;
-            triagem: { categoria: DemandCategory; score: number; labels: string[] };
-          }>
-        >("/upload/image", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        })
-      );
-    } catch (error) {
-      return normalizeError(error);
-    }
+    return call(() =>
+      http.post<ApiResponse<ImageTriage>>("/upload/image", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+    );
   },
 };

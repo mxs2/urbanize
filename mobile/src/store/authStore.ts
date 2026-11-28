@@ -1,13 +1,16 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { authService } from "@/services/authService";
-import { AUTH_STORAGE_KEY, clearAuthToken, setAuthToken, setUnauthorizedHandler } from "@/services/session";
-import { User, DemandRole } from "@/types/user";
+import { demandCache } from "@/services/demandCache";
+import { notifications } from "@/services/notifications";
+import { secureStorage } from "@/services/secureStorage";
+import { AUTH_STORAGE_KEY, clearAuthToken, onSessionChange, setSession } from "@/services/session";
+import { ProfileChanges, User } from "@/types/user";
 
 interface AuthState {
   user: User | null;
   token: string | null;
+  refreshToken: string | null;
   loading: boolean;
   hydrated: boolean;
   login: (email: string, senha: string) => Promise<void>;
@@ -15,10 +18,11 @@ interface AuthState {
     nome: string,
     email: string,
     senha: string,
-    telefone?: string,
-    role?: DemandRole
+    telefone?: string
   ) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (changes: ProfileChanges) => Promise<void>;
+  deleteAccount: (senha: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -26,6 +30,7 @@ export const useAuthStore = create<AuthState>()(
     (set, get) => ({
       user: null,
       token: null,
+      refreshToken: null,
       loading: false,
       hydrated: false,
       login: async (email: string, senha: string) => {
@@ -33,47 +38,60 @@ export const useAuthStore = create<AuthState>()(
 
         set({ loading: true });
         try {
-          const { user, token } = await authService.login({ email, senha });
+          const { user, token, refreshToken } = await authService.login({ email, senha });
           // Antes de liberar a UI: o token precisa estar disponível para o interceptor,
           // senão a primeira requisição da próxima tela sai sem Authorization.
-          setAuthToken(token);
-          set({ user, token, loading: false });
+          setSession(token, refreshToken);
+          set({ user, token, refreshToken, loading: false });
         } catch (error) {
           set({ loading: false });
           throw error;
         }
       },
-      register: async (nome, email, senha, telefone, role = "cidadao") => {
+      register: async (nome, email, senha, telefone) => {
         if (get().loading) return;
 
         set({ loading: true });
         try {
-          const { user, token } = await authService.register({ nome, email, telefone, senha, role });
-          setAuthToken(token);
-          set({ user, token, loading: false });
+          const { user, token, refreshToken } = await authService.register({ nome, email, telefone, senha });
+          setSession(token, refreshToken);
+          set({ user, token, refreshToken, loading: false });
         } catch (error) {
           set({ loading: false });
           throw error;
         }
       },
       logout: async () => {
+        const userId = get().user?.id;
+        // Antes do logout na API: remover o token de push exige a sessão ainda válida.
+        await notifications.unregister();
         await authService.logout().catch(() => undefined);
+        // O cache tem dados pessoais das demandas: não fica no aparelho depois do logout.
+        if (userId) await demandCache.clear(userId);
         clearAuthToken();
-        set({ user: null, token: null });
+        set({ user: null, token: null, refreshToken: null });
+      },
+      updateProfile: async (changes) => {
+        set({ user: await authService.updateMe(changes) });
+      },
+      deleteAccount: async (senha) => {
+        await authService.deleteMe(senha);
+        clearAuthToken();
+        set({ user: null, token: null, refreshToken: null });
       },
     }),
     {
       name: AUTH_STORAGE_KEY,
-      storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ user: state.user, token: state.token }),
+      storage: createJSONStorage(() => secureStorage),
+      partialize: (state) => ({ user: state.user, token: state.token, refreshToken: state.refreshToken }),
       onRehydrateStorage: () => (state) => {
-        setAuthToken(state?.token ?? null);
+        setSession(state?.token ?? null, state?.refreshToken ?? null);
         // Via setState (e não mutando `state`) para que os componentes já montados
         // re-renderizem; marcado mesmo em caso de falha, senão a UI fica presa no loading.
         useAuthStore.setState({ hydrated: true });
 
-        // Revalida a sessão restaurada: se o token expirou, o interceptor de 401 faz o logout;
-        // falhas de rede mantêm a sessão local (o usuário pode estar offline).
+        // Revalida a sessão restaurada: token vencido sem renovação possível encerra a sessão
+        // pelo interceptor; falha de rede mantém a sessão local (o usuário pode estar offline).
         if (state?.token) {
           authService
             .me()
@@ -85,8 +103,7 @@ export const useAuthStore = create<AuthState>()(
   )
 );
 
-// Token expirado/inválido em qualquer rota autenticada: encerra a sessão local.
-// O layout privado observa `user` e redireciona para /login.
-setUnauthorizedHandler(() => {
-  if (useAuthStore.getState().user) void useAuthStore.getState().logout();
+// Renovação vinda da API é persistida; sessão encerrada derruba o usuário (useRoleGuard redireciona).
+onSessionChange(({ token, refreshToken }) => {
+  useAuthStore.setState(token ? { token, refreshToken } : { user: null, token: null, refreshToken: null });
 });

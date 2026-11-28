@@ -5,6 +5,9 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "backup": "tsx scripts/backup.ts create",
+    "backup:verify": "tsx scripts/backup.ts verify",
+    "restore": "tsx scripts/backup.ts restore",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
@@ -26,11 +29,14 @@
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^8.7.5",
     "ioredis": "^5.10.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.1.1",
     "node-cron": "^4.2.1",
+    "swagger-ui-express": "^5.0.1",
     "tsx": "^4.22.4",
+    "yaml": "^2.9.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -45,6 +51,7 @@
     "@types/node": "22.13.1",
     "@types/node-cron": "^3.0.11",
     "@types/supertest": "^7.2.0",
+    "@types/swagger-ui-express": "^4.1.8",
     "cross-env": "^10.1.0",
     "jest": "^30.4.2",
     "jest-junit": "^16.0.0",
