@@ -65,7 +65,8 @@ test("TC78: gestor muda o status e o cidadão vê o aviso correspondente", async
 
   await cidadao.getByTestId("tab-/avisos").click();
   await expect(cidadao).toHaveURL(/\/avisos$/);
-  const aviso = cidadao.locator('[data-testid^="aviso-"]');
+  // Exclui o toast "aviso-notificacao", que pode estar na tela ao mesmo tempo.
+  const aviso = cidadao.locator('[data-testid^="aviso-"]:not([data-testid="aviso-notificacao"])');
   await expect(aviso).toHaveCount(1);
   await expect(aviso).toContainText(`Sua demanda ${protocolo} mudou para "Encaminhada". ${observacao}`);
 
