@@ -12,7 +12,8 @@
     },
     "updates": {
       "checkAutomatically": "ON_LOAD",
-      "fallbackToCacheTimeout": 0
+      "fallbackToCacheTimeout": 0,
+      "url": "https://u.expo.dev/66e4e01e-c5aa-41d5-8500-2ac4e26bca85"
     },
     "ios": {
       "supportsTablet": true,
@@ -55,6 +56,12 @@
           "color": "#2b82d4"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "66e4e01e-c5aa-41d5-8500-2ac4e26bca85"
+      }
+    },
+    "owner": "xvrmte"
   }
 }
