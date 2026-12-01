@@ -24,7 +24,7 @@ Situação usada na tabela: **Atende**, **Parcial** (atende com ressalva) ou **N
 | 14 | Notificações no fluxo da demanda | Atende |
 | 15 | Integração com Segurança e Dados (métricas do gestor) | Atende |
 | 16 | Filtros por categoria, região e status pela API | Atende |
-| 17 | Projeto no EAS e primeiro build (APK/IPA) | Parcial |
+| 17 | Projeto no EAS e primeiro build (APK/IPA) | Atende (APK) |
 | 18 | Atualizações OTA com expo-updates | Atende |
 | 19 | Modo offline e cache local | Atende |
 | 20 | Estados de carregamento, validação e erros da API | Atende |
@@ -311,11 +311,12 @@ aplicados no banco
 
 ### 17. Projeto no EAS e primeiro build
 
-**Parcial.** O projeto está ligado ao EAS (`extra.eas.projectId` em
+**Atende para Android.** O projeto está ligado ao EAS (`extra.eas.projectId` em
 [`mobile/app.json`](../mobile/app.json)) e os perfis `preview` e `production` geram APK
-([`mobile/eas.json`](../mobile/eas.json)). O primeiro build Android foi enviado em
-01/12/2026 e estava na fila do EAS quando este documento foi escrito; o APK será anexado à
-Release do repositório. Não há IPA (ver item 1).
+([`mobile/eas.json`](../mobile/eas.json)). O APK foi gerado em 01/12/2026
+([build no EAS](https://expo.dev/accounts/xvrmte/projects/urbanize/builds/1ec3d7c3-57b9-4fb7-8bb5-af1bdade6c05))
+e está anexado à [Release v1.0.0](https://github.com/mxs2/urbanize/releases/tag/v1.0.0).
+Não há IPA (ver item 1).
 
 ## Offline, OTA, qualidade e entrega
 
@@ -394,9 +395,9 @@ mesmo roteiro está na seção "Testar o app no Android" do [README](../README.m
 
 ### 24. Build final executável
 
-**Parcial.** O APK do perfil `preview` aponta para a API publicada e está sendo gerado no EAS
-(item 17). Ele ainda precisa ser instalado e testado em um aparelho ou emulador antes de ir
-para a Release. Não há IPA.
+**Parcial.** O APK do perfil `preview` aponta para a API publicada e está na
+[Release v1.0.0](https://github.com/mxs2/urbanize/releases/download/v1.0.0/urbanize.apk). Ele
+foi publicado sem teste em aparelho ou emulador; falta essa verificação. Não há IPA.
 
 ### 25. Documentação e vídeo
 
