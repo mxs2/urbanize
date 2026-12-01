@@ -56,6 +56,21 @@ Contas de demonstração (criadas pelo seed):
 | Cidadão | `cidadao@urbanize.com` | `demo` |
 | Gestor | `gestor@urbanize.com` | `demo` |
 
+## Testar o app no Android
+
+1. Baixe o `urbanize.apk` na [página da última Release](https://github.com/mxs2/urbanize/releases/latest)
+   e instale no celular (o Android pede para permitir a instalação de fontes desconhecidas).
+2. Entre com uma das contas acima. O APK usa a API publicada no Render
+   (`https://urbanize-backend.onrender.com/api`), que já tem essas contas e demandas de exemplo.
+3. Para ver o ciclo completo, registre uma demanda com a conta de cidadão, saia, entre como
+   gestor e mude o status dela. De volta à conta de cidadão, a demanda mostra o novo status
+   e a observação no histórico. A notificação de mudança de status chega quando o cidadão
+   continua logado em um aparelho e o gestor altera o status em outro (o logout apaga o
+   registro do aparelho para push).
+
+O plano gratuito do Render desliga a API quando ela fica sem uso. A primeira requisição
+depois disso pode levar cerca de um minuto; se o login falhar por tempo esgotado, tente de novo.
+
 ## Como rodar
 
 Pré-requisitos: Node.js 22 ou superior e npm. Para o caminho com Docker, Docker Desktop (ou
