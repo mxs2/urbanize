@@ -13,7 +13,7 @@ Situação usada na tabela: **Atende**, **Parcial** (atende com ressalva) ou **N
 | 3 | Integração com o backend | Atende |
 | 4 | GPS com Expo Location | Atende |
 | 5 | Câmera com Expo Camera | Parcial |
-| 6 | CRUD das ocorrências | Parcial |
+| 6 | CRUD das ocorrências | Atende |
 | 7 | Listagem com FlatList ou SectionList | Atende |
 | 8 | Navegação com Expo Router | Atende |
 | 9 | Estado local com useState e useEffect | Atende |
@@ -90,7 +90,7 @@ O backend segue a mesma separação em rotas, controllers, services e repositori
 
 **Atende.** O app usa a API REST própria em Node.js, Express e Prisma
 ([`backend/`](../backend/)), publicada em `https://urbanize-backend.onrender.com/api`. O
-cliente HTTP fica em [`mobile/src/services/api.ts`](../mobile/src/services/api.ts#L54-L57) e
+cliente HTTP fica em [`mobile/src/services/api.ts`](../mobile/src/services/api.ts#L66-L69) e
 o endereço vem de `EXPO_PUBLIC_API_URL`
 ([`mobile/src/config/env.ts`](../mobile/src/config/env.ts)).
 
@@ -125,18 +125,29 @@ const result = await ImagePicker.launchCameraAsync({ quality: 0.7 });
 
 ### 6. CRUD das ocorrências
 
-**Parcial.** Criação, pesquisa e atualização existem; a remoção não.
+**Atende.**
 
 | Operação | App | API |
 | --- | --- | --- |
 | Criar | [`nova.tsx`](../mobile/app/%28app%29/demandas/nova.tsx#L80-L108) | [`POST /demands`](../backend/src/routes/demandRoutes.ts#L9) |
 | Pesquisar (lista, busca e filtros) | [`demandas/index.tsx`](../mobile/app/%28app%29/demandas/index.tsx#L25-L32) e [`DemandFilters.tsx`](../mobile/src/components/DemandFilters.tsx#L26-L42) | [`GET /demands`](../backend/src/routes/demandRoutes.ts#L8) |
 | Ler uma | [`demandas/[id].tsx`](../mobile/app/%28app%29/demandas/%5Bid%5D.tsx) | [`GET /demands/:id`](../backend/src/routes/demandRoutes.ts#L10) |
-| Atualizar (status e observação, pelo gestor) | [`demandas/[id].tsx`](../mobile/app/%28app%29/demandas/%5Bid%5D.tsx#L26-L66) | [`PATCH /demands/:id/status`](../backend/src/routes/demandRoutes.ts#L11-L14) |
-| Remover | não há | não há |
+| Atualizar status e observação (gestor) | [`demandas/[id].tsx`](../mobile/app/%28app%29/demandas/%5Bid%5D.tsx#L26-L68) | [`PATCH /demands/:id/status`](../backend/src/routes/demandRoutes.ts#L13-L17) |
+| Atualizar dados da demanda | [`demandStore.updateDemand`](../mobile/src/store/demandStore.ts#L141-L152) | [`PATCH /demands/:id`](../backend/src/routes/demandRoutes.ts#L11) |
+| Remover | [`demandas/[id].tsx`](../mobile/app/%28app%29/demandas/%5Bid%5D.tsx#L76-L86), com confirmação | [`DELETE /demands/:id`](../backend/src/routes/demandRoutes.ts#L12) |
 
-A remoção não é física: o gestor encerra a demanda mudando o status para `cancelada`, e ela
-continua no histórico. O cidadão não edita nem apaga a própria demanda depois de registrada.
+Regra de edição e exclusão ([`demandService.ts`](../backend/src/services/demandService.ts#L126-L184)):
+o cidadão só altera ou exclui a própria demanda enquanto ela está `registrada` ou
+`em_analise`; depois disso a API responde 409 `DEMAND_LOCKED`. O gestor não tem essa trava.
+A tela de detalhe repete a regra para mostrar ou esconder o botão:
+
+```ts
+// Espelha a regra do backend: cidadão só exclui enquanto a demanda não foi tratada.
+const canDelete = isGestor || ["registrada", "em_analise"].includes(selected.status);
+```
+
+Ressalva: a edição dos dados (título, descrição, categoria, endereço) existe na API e no
+store, mas o app ainda não tem tela que a use.
 
 ### 7. Listagem com FlatList
 
@@ -164,7 +175,7 @@ app/
   _layout.tsx           raiz
   index.tsx, login.tsx, cadastro.tsx      telas públicas
   (app)/_layout.tsx     grupo autenticado, com a barra de abas por perfil
-  (app)/dashboard.tsx, gestor.tsx, perfil.tsx
+  (app)/dashboard.tsx, gestor.tsx, perfil.tsx, avisos.tsx
   (app)/demandas/index.tsx, nova.tsx, [id].tsx
 ```
 
@@ -177,7 +188,7 @@ A navegação usa `router.push` e `router.replace`, por exemplo após criar uma 
 ([`nova.tsx`](../mobile/app/%28app%29/demandas/nova.tsx#L32-L44)). O `useEffect` carrega os
 dados ao abrir a tela ([`useDemands.ts`](../mobile/src/hooks/useDemands.ts#L6-L7)) e faz o
 redirecionamento quando a sessão termina
-([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L62-L65)).
+([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L87-L90)).
 
 ### 10. Estado global com Zustand
 
@@ -201,7 +212,7 @@ redirecionamento quando a sessão termina
   `/auth/login`, `/auth/logout`, `/auth/refresh`, `/auth/me`).
 - Perfis: o cadastro público só cria cidadãos. Um gestor promove outro por
   `POST /auth/gestores`. A barra de abas muda por perfil
-  ([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L15-L26)) e o
+  ([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L16-L28)) e o
   `useRoleGuard` impede que um perfil abra a tela do outro
   ([`useRoleGuard.ts`](../mobile/src/hooks/useRoleGuard.ts#L12-L28)).
 
@@ -210,7 +221,7 @@ redirecionamento quando a sessão termina
 **Atende.**
 
 - Todo pedido leva o JWT no cabeçalho `Authorization`
-  ([`api.ts`](../mobile/src/services/api.ts#L59-L65)):
+  ([`api.ts`](../mobile/src/services/api.ts#L71-L77)):
 
   ```ts
   http.interceptors.request.use(async (config) => {
@@ -221,19 +232,19 @@ redirecionamento quando a sessão termina
   ```
 
 - O token de acesso vale 15 minutos. Quando a API responde 401, o app renova a sessão com o
-  refresh token e repete o pedido ([`api.ts`](../mobile/src/services/api.ts#L91-L105)).
+  refresh token e repete o pedido ([`api.ts`](../mobile/src/services/api.ts#L103-L117)).
 - A sessão fica no SecureStore (Keychain ou Keystore) e sobrevive ao fechamento do app
   ([`authStore.ts`](../mobile/src/store/authStore.ts),
   [`secureStorage.ts`](../mobile/src/services/secureStorage.ts)).
 - Rotas privadas: o layout do grupo `(app)` manda para o login quem não tem sessão
-  ([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L62-L67)). No backend,
+  ([`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L87-L92)). No backend,
   `requireAuth` valida o JWT e `requireRole` confere o perfil
   ([`authMiddleware.ts`](../backend/src/middlewares/authMiddleware.ts#L16-L51)).
 
 ### 13. CRUD com a API REST real
 
 **Atende.** Não há dados mockados no app. Todas as operações passam por
-[`api.ts`](../mobile/src/services/api.ts#L133-L142) e chegam ao banco pelo Prisma
+[`api.ts`](../mobile/src/services/api.ts#L145-L161) e chegam ao banco pelo Prisma
 ([`demandRepository.ts`](../backend/src/repositories/demandRepository.ts)). O schema e as
 migrations ficam em [`backend/prisma/`](../backend/prisma/). As únicas cópias locais são o
 cache offline (item 19).
@@ -248,7 +259,7 @@ cache offline (item 19).
    ([`notifications.ts`](../mobile/src/services/notifications.ts#L71),
    [`useNotifications.ts`](../mobile/src/hooks/useNotifications.ts#L19-L23)).
 2. Quando o gestor muda o status, o backend envia o push ao autor da demanda
-   ([`demandService.ts`](../backend/src/services/demandService.ts#L118-L135),
+   ([`demandService.ts`](../backend/src/services/demandService.ts#L186-L207),
    [`notificationService.ts`](../backend/src/services/notificationService.ts#L59-L78)):
 
    ```ts
@@ -257,7 +268,11 @@ cache offline (item 19).
    ```
 
 3. Tocar na notificação abre a demanda
-   ([`notifications.ts`](../mobile/src/services/notifications.ts#L115)).
+   ([`notifications.ts`](../mobile/src/services/notifications.ts#L115)). A mesma mudança
+   grava um aviso no banco, listado na aba "Avisos" com contador de não lidos
+   ([`avisos.tsx`](../mobile/app/%28app%29/avisos.tsx),
+   [`(app)/_layout.tsx`](../mobile/app/%28app%29/_layout.tsx#L78-L83),
+   `GET /notifications` em [`notificationRoutes.ts`](../backend/src/routes/notificationRoutes.ts)).
 4. Onde o push remoto não chega (Expo Go e emulador), o app sincroniza a cada 30 segundos,
    compara com o cache e dispara uma notificação local
    ([`useNotifications.ts`](../mobile/src/hooks/useNotifications.ts#L25-L30),
@@ -283,7 +298,7 @@ cache offline (item 19).
 
 **Atende.** [`DemandFilters.tsx`](../mobile/src/components/DemandFilters.tsx#L26-L42) oferece
 busca por texto, status, categoria, bairro (a região) e prioridade. Os filtros vão como query
-string para `GET /demands` ([`api.ts`](../mobile/src/services/api.ts#L134-L135)) e são
+string para `GET /demands` ([`api.ts`](../mobile/src/services/api.ts#L146-L147)) e são
 aplicados no banco
 ([`demandRepository.ts`](../backend/src/repositories/demandRepository.ts#L21-L32)):
 
@@ -329,7 +344,7 @@ A publicação usa `npm run update:preview` ou `update:production` em `mobile/`.
 - Demandas: cada lista e detalhe consultados ficam no AsyncStorage, separados por usuário
   ([`demandCache.ts`](../mobile/src/services/demandCache.ts)). Sem conexão, o store usa o
   cache, aplica os mesmos filtros e mostra o aviso "Sem conexão"
-  ([`demandStore.ts`](../mobile/src/store/demandStore.ts#L61-L81)):
+  ([`demandStore.ts`](../mobile/src/store/demandStore.ts#L64-L84)):
 
   ```ts
   const cached = isOfflineError(error) && userId ? await demandCache.list(userId, filters) : null;
@@ -347,7 +362,7 @@ A publicação usa `npm run update:preview` ou `update:production` em `mobile/`.
   cadastro e demanda), com mensagem por campo
   ([`nova.tsx`](../mobile/app/%28app%29/demandas/nova.tsx#L81-L84)). O backend valida de novo
   com zod.
-- Erros da API: [`api.ts`](../mobile/src/services/api.ts#L36-L122) separa falta de conexão,
+- Erros da API: [`api.ts`](../mobile/src/services/api.ts#L48-L134) separa falta de conexão,
   tempo esgotado e erro HTTP, e repassa a mensagem do backend.
   [`ErrorState.tsx`](../mobile/src/components/ErrorState.tsx) mostra o erro com opção de
   tentar de novo.
