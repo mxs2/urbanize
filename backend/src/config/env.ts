@@ -92,6 +92,8 @@ export const env = {
   googleCredentials: process.env.GOOGLE_VISION_CREDENTIALS ?? null,
   /** Envia push (Expo) ao cidadão quando o status da demanda muda. PUSH_NOTIFICATIONS=false desliga. */
   pushNotificationsEnabled: process.env.PUSH_NOTIFICATIONS !== "false",
+  /** Neon (Postgres) da pipeline de dados, com o clima de Recife. Sem ela, /api/clima responde 503. */
+  climaDatabaseUrl: process.env.CLIMA_DATABASE_URL?.trim() || null,
 };
 
 export const isProduction = isProductionEnv;

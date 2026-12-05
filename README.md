@@ -146,6 +146,7 @@ O valor entra no bundle quando o Metro inicia. Depois de mudar, reinicie com
 | `SEED_GESTOR_EMAIL` / `SEED_GESTOR_SENHA` | em produção | (vazio) | Primeiro gestor criado pelo seed em produção, onde as contas de demonstração não existem |
 | `PUSH_NOTIFICATIONS` | não | `true` | `false` desliga o envio de push |
 | `TRUST_PROXY` / `REQUIRE_HTTPS` | não | `1` / `true` em produção | Comportamento atrás de proxy com TLS |
+| `CLIMA_DATABASE_URL` | não | (vazio) | Connection string do Neon da pipeline de dados (tabela `recife`). Sem ela, `/api/clima` responde 503 e o app mostra "Clima indisponível" |
 
 ### App (`mobile/.env`)
 
@@ -175,6 +176,41 @@ migrations em `backend/prisma/migrations/`.
 Tabelas principais: `User` (perfil `cidadao` ou `gestor`), `Demand` e `DemandHistory`
 (histórico de status), `Organ` (órgãos e categorias que atendem), `PushToken` (aparelhos
 para notificação) e `MetricsSnapshot` (consolidação periódica).
+
+## Clima de Recife (integração com a pipeline de dados)
+
+O app mostra o clima de Recife lido do banco que a pipeline de dados do grupo alimenta
+(branch [`squad/dados`](https://github.com/mxs2/urbanize/tree/squad/dados)). O caminho do dado:
+
+```
+API pública Radar Meteorológico
+  → pipeline Python (Prefect): extração
+  → MongoDB Atlas, coleção radar_recife_raw (bronze: dado bruto, só inserções)
+  → transformação (pandas)
+  → Neon Postgres, tabela recife (prata: carga incremental, sem duplicar por mongo_id)
+  → backend Urbanize: GET /api/clima
+  → app: card de clima no início do cidadão e no painel do gestor
+```
+
+O backend **não chama a API do Radar**: lê só a tabela `recife` do Neon, com o driver
+`pg` (`backend/src/services/climaService.ts`), e guarda o resultado 5 minutos em memória.
+
+| No app | Cidadão | Gestor |
+| --- | --- | --- |
+| Temperatura, condição, máxima, mínima e chuva do dia | ✓ | ✓ |
+| Histórico das últimas 12 leituras e resumo do período | | ✓ |
+| Alerta de chuva (2 mm ou mais no dia, ou chuva/temporal na condição): mais demandas de alagamento e buracos | | ✓ |
+| Há quanto tempo foi a última leitura (mostra se a pipeline está rodando) | ✓ | ✓ |
+
+Para ligar, coloque em `backend/.env` a mesma connection string que a pipeline usa como
+`DATABASE_URL`:
+
+```
+CLIMA_DATABASE_URL=postgresql://usuario:senha@ep-....neon.tech/neondb?sslmode=require
+```
+
+Para o card mostrar dados recentes, rode a pipeline antes (no checkout da `squad/dados`,
+`python run_etl.py` ou `python orchestration_prefect.py`).
 
 ## Documentação da API
 

@@ -6,6 +6,7 @@ import { uploadRoutes } from "./uploadRoutes";
 import { organRoutes } from "./organRoutes";
 import { notificationRoutes } from "./notificationRoutes";
 import { docsRoutes } from "./docsRoutes";
+import { climaRoutes } from "./climaRoutes";
 
 export const routes = Router();
 
@@ -25,6 +26,7 @@ routes.get("/", (_req, res) =>
         organs: "/api/organs",
         upload: "/api/upload",
         notifications: "/api/notifications",
+        clima: "/api/clima",
       },
     },
   })
@@ -38,3 +40,4 @@ routes.use("/metrics", metricsRoutes);
 routes.use("/upload", uploadRoutes);
 routes.use("/organs", organRoutes);
 routes.use("/notifications", notificationRoutes);
+routes.use("/clima", climaRoutes);

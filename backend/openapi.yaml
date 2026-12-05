@@ -31,6 +31,7 @@ tags:
   - name: Métricas
   - name: Órgãos
   - name: Notificações
+  - name: Clima
 
 security:
   - bearerAuth: []
@@ -602,6 +603,30 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
 
+  /clima:
+    get:
+      tags: [Clima]
+      summary: Clima de Recife vindo da pipeline de dados
+      description: |
+        Lê a tabela `recife` do Neon, gravada pela pipeline de dados do grupo
+        (API do Radar Meteorológico → MongoDB → transformação → Neon). A API do
+        Radar nunca é chamada daqui. Fica 5 minutos em cache na memória.
+        Responde 503 quando `CLIMA_DATABASE_URL` não está configurada ou o Neon não responde.
+      responses:
+        "200":
+          description: Leitura mais recente, histórico e resumo do período
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, const: true }
+                  data: { $ref: "#/components/schemas/ResumoClima" }
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: Dados de clima indisponíveis
+
   /organs:
     get:
       tags: [Órgãos]
@@ -945,6 +970,37 @@ components:
         success: { type: boolean, const: true }
         data: { $ref: "#/components/schemas/Demand" }
 
+    LeituraClima:
+      type: object
+      properties:
+        atualizadoEm: { type: string, format: date-time }
+        temperatura: { type: number, nullable: true }
+        temperaturaMaxima: { type: number, nullable: true }
+        temperaturaMinima: { type: number, nullable: true }
+        chuvaMm: { type: number, nullable: true }
+        condicao: { type: string, nullable: true }
+    ResumoClima:
+      type: object
+      properties:
+        cidade: { type: string, example: Recife }
+        uf: { type: string, example: PE }
+        fonte: { type: string }
+        atual: { $ref: "#/components/schemas/LeituraClima" }
+        historico:
+          type: array
+          items: { $ref: "#/components/schemas/LeituraClima" }
+        periodo:
+          type: object
+          properties:
+            leituras: { type: integer }
+            inicio: { type: string, format: date-time }
+            fim: { type: string, format: date-time }
+            temperaturaMedia: { type: number, nullable: true }
+            maximaRegistrada: { type: number, nullable: true }
+            minimaRegistrada: { type: number, nullable: true }
+            leiturasComChuva: { type: integer }
+        alertaChuva: { type: boolean }
+        horasDesdeUltimaLeitura: { type: integer }
     MetricsSummary:
       type: object
       properties:
