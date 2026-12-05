@@ -3,6 +3,7 @@ import { getAuthToken, getRefreshToken, publishSession } from "./session";
 import { API_BASE_URL, SERVER_BASE_URL } from "@/config/env";
 import { Demand, DemandCategory, FilterState, ImageTriage, NewDemandInput } from "@/types/demand";
 import { MetricsSummary } from "@/types/metrics";
+import { ResumoClima } from "@/types/clima";
 import { ProfileChanges, User } from "@/types/user";
 import { Organ } from "@/types/organ";
 import { AuthResult } from "@/types/auth";
@@ -161,6 +162,9 @@ export const api = {
     call(() => http.patch<ApiResponse<Demand>>(`/demands/${id}/status`, { status, observacaoGestor })),
 
   getMetrics: () => call(() => http.get<ApiResponse<MetricsSummary>>("/metrics/summary")),
+
+  /** Clima de Recife: o backend lê do Neon gravado pela pipeline de dados. */
+  getClima: () => call(() => http.get<ApiResponse<ResumoClima>>("/clima")),
 
   login: (email: string, senha: string) =>
     call(() => http.post<ApiResponse<AuthResult>>("/auth/login", { email, senha })),

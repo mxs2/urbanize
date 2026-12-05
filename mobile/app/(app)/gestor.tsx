@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { useMetrics } from "@/hooks/useMetrics";
+import { useClima } from "@/hooks/useClima";
+import { ClimaCard } from "@/components/ClimaCard";
 import { useDemandStore } from "@/store/demandStore";
 import { resolveImageUrl } from "@/services/api";
 import { DemandStatus } from "@/types/demand";
@@ -32,6 +34,7 @@ export default function GestorPanel() {
   const { demands, filters, setFilters, fetchDemands, updateDemandStatus } = useDemandStore();
   const { metrics, loading: metricsLoading, error: metricsError, refetch: refetchMetrics } = useMetrics(ready);
   const [actionError, setActionError] = useState<string>();
+  const clima = useClima(ready);
 
   useEffect(() => {
     if (ready) fetchDemands({});
@@ -60,6 +63,14 @@ export default function GestorPanel() {
   return (
     <ScrollView contentContainerClassName="gap-4 p-6 pb-10">
       <SectionTitle title="Painel do gestor" subtitle={`Olá, ${user.nome}`} />
+
+      <ClimaCard
+        modo="gestor"
+        clima={clima.clima}
+        loading={clima.loading}
+        error={clima.error}
+        onRetry={clima.refetch}
+      />
 
       {metricsLoading && !metrics ? <LoadingState label="Carregando indicadores…" /> : null}
       {metricsError ? <ErrorState message={metricsError} onRetry={refetchMetrics} /> : null}

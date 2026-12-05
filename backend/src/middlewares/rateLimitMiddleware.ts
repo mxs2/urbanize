@@ -45,6 +45,19 @@ export const passwordConfirmLimiter = limiter({
 export const registerLimiter = limiter({ windowMs: 60 * 60 * 1000, limit: 20 });
 
 /**
+ * Limita GET /api/clima: cada requisição fora do cache consulta o Neon da pipeline de
+ * dados. O app pede o clima ao abrir o início ou o painel, então 60 por minuto sobra.
+ */
+export const climaRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  handler: (_req, _res, next) =>
+    next(new AppError("Muitas requisições. Tente novamente em instantes.", 429, "TOO_MANY_REQUESTS")),
+});
+
+/**
  * Limita o acesso às fotos: cada requisição valida assinatura e lê o disco,
  * então sem limite um cliente poderia forçar links ou sobrecarregar o I/O.
  */

@@ -5,6 +5,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRoleGuard } from "@/hooks/useRoleGuard";
 import { useDemandStore } from "@/store/demandStore";
 import { useMetrics } from "@/hooks/useMetrics";
+import { useClima } from "@/hooks/useClima";
+import { ClimaCard } from "@/components/ClimaCard";
 import { colors } from "@/theme";
 import { DemandCard } from "@/components/DemandCard";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,6 +20,7 @@ export default function Dashboard() {
   const { ready, user } = useRoleGuard(["cidadao"]);
   const { demands, loading, error, offlineSince, fetchDemands } = useDemandStore();
   const { metrics } = useMetrics(ready);
+  const clima = useClima(ready);
 
   useEffect(() => {
     if (ready) fetchDemands();
@@ -42,6 +45,8 @@ export default function Dashboard() {
       </View>
 
       <OfflineBanner since={offlineSince} />
+
+      <ClimaCard clima={clima.clima} loading={clima.loading} error={clima.error} onRetry={clima.refetch} />
 
       <Pressable
         testID="cta-nova-demanda"
