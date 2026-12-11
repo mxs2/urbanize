@@ -1,0 +1,25 @@
+# RS35: atualizações e alertas de vulnerabilidade das dependências, por pasta.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: [seguranca, dependencias]
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    labels: [seguranca, dependencias]
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule: { interval: monthly }
+    labels: [seguranca, dependencias]
+  - package-ecosystem: docker
+    directory: /docker
+    schedule: { interval: weekly }
+    labels: [seguranca, dependencias]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    labels: [seguranca, dependencias]

@@ -7,7 +7,8 @@ import { getCidadaoSession } from "./helpers/authHelper";
 import { testDb } from "./helpers/testDb";
 
 // O multer só confere o mimetype; bastam os marcadores de início e fim de um JPEG.
-const FOTO = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+// JPEG 1x1 real: o upload decodifica a imagem para remover o EXIF (RS15).
+const FOTO = Buffer.from("/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABgj/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCdABykX//Z", "base64");
 const UPLOAD_DIR = path.resolve(process.cwd(), "uploads");
 
 describe("SUT API Tests - Upload de imagem e triagem (/api/upload, /api/demands)", () => {

@@ -2,7 +2,7 @@ name: urbanize
 
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:7.4.12-alpine
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
