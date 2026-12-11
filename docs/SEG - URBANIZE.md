@@ -168,7 +168,7 @@ Os riscos estão agrupados pela parte do código onde ficam. Os links apontam pa
 - **RS14** — Métricas e relatórios devem usar apenas dados agregados, sem identificar o cidadão.
   Atendido — `MetricsSnapshot` e o cache no Redis guardam apenas totais por status e categoria e o tempo médio de atendimento (`metricsService.ts`).
 - **RS15** — O sistema deve apagar metadados EXIF das fotos (GPS, modelo do celular) ao receber o arquivo.
-  Não atendido. A foto é salva como chegou (`uploadMiddleware.ts`). **Ação:** remover os metadados EXIF no upload. A localização já vem do formulário.
+  Atendido — `backend/src/middlewares/stripImageMetadata.ts` reescreve a foto com `sharp`, sem metadados, antes da triagem. Arquivo que não decodifica como imagem é recusado (400) e apagado. Teste: `tests/acceptance/08_strip_image_metadata.test.ts`.
 - **RS16** — O Redis deve exigir senha e não deve ficar exposto fora da rede interna do Docker.
   Não atendido. **Ação:** remover a publicação da porta `6379` fora do ambiente local e configurar `requirepass`.
 
@@ -223,7 +223,7 @@ As rotas agem sempre sobre a conta autenticada (`backend/src/services/privacySer
 
 #### Segurança técnica (art. 46)
 
-Os requisitos RS01 a RS16 das Entregas 1 e 2 fazem parte do dever de segurança da LGPD. RS15 (EXIF) e RS16 (Redis) continuam pendentes.
+Os requisitos RS01 a RS16 das Entregas 1 e 2 fazem parte do dever de segurança da LGPD. RS15 (EXIF) foi atendido na Entrega 6. RS16 (Redis) continua pendente.
 
 #### Resposta a incidentes (art. 48)
 
@@ -305,11 +305,17 @@ Os dados ficam no arquivo `dev.db` e na pasta `backend/uploads/`. O backup cifra
 #### Requisitos
 
 - **RS32** — Manter esta lista de fornecedores atualizada. Para cada fornecedor, registrar: responsável na equipe, dados enviados, contrato e plano de saída.
+  Parcial — [`docs/fornecedores.md`](fornecedores.md) lista os seis fornecedores com dados, contrato e plano de saída. **Pendente:** preencher o responsável de cada um.
 - **RS33** — Para todo fornecedor que recebe dados pessoais, confirmar que o contrato inclui acordo de tratamento de dados (DPA) compatível com a LGPD. Informar o compartilhamento no termo de consentimento. Hoje, isso vale para o Google Vision (R10).
+  Parcial — o checkbox de "Nova demanda" já informa o envio ao Google. **Pendente:** aceitar o Cloud Data Processing Addendum no console do Google Cloud e anotar a data em `docs/fornecedores.md`.
 - **RS34** — Enviar ao fornecedor apenas o necessário. Para o Google Vision, enviar só a foto, sem EXIF (RS15) e sem nome ou contato do cidadão.
+  Atendido — o upload remove o EXIF antes de chamar `visionService`, que recebe só o caminho da foto.
 - **RS35** — Verificar vulnerabilidades nas dependências de forma automática. **Ação:** ativar o Dependabot no GitHub e rodar `npm audit` no CI. Manter os arquivos `package-lock.json` no repositório.
+  Atendido — `.github/dependabot.yml` e o workflow `auditoria-dependencias.yml` (PR, main e semanal). O gate falha só com severidade crítica: restam vulnerabilidades altas que pedem versão maior (Prisma, `ws`). **Pendente:** ativar o Dependabot alerts nas configurações do repositório e, depois de zerar as altas, subir o gate para `high`.
 - **RS36** — Usar versões fixas das imagens Docker (tag exata ou digest), e não tags genéricas como `redis:7-alpine`.
+  Atendido — `redis:7.4.12-alpine`, `caddy:2.8.4-alpine` e `node:22.24.0-bookworm-slim`. O Dependabot propõe as atualizações.
 - **RS37** — Definir um plano de saída para cada fornecedor importante. Exemplo: se o Google Vision ficar indisponível ou mudar o contrato, a demanda deve seguir para triagem manual pelo gestor.
+  Atendido — plano em `docs/fornecedores.md`. O código já cai na categoria do app quando o Vision falha ou está desligado.
 
 ## Ações por prioridade
 
@@ -326,8 +332,8 @@ Os dados ficam no arquivo `dev.db` e na pasta `backend/uploads/`. O backup cifra
 | Média | Limitar o gestor ao seu `organId` | RS06 | R8 | 1 |
 | Média | Anonimizar demandas ao excluir conta — **feito** | RS13, RS17 | — | 2, 3 |
 | Média | Criar log de auditoria de login, cadastro e troca de papel — **feito** | RS21 | R9 | 3 |
-| Média | Ativar Dependabot e `npm audit` | RS35 | R13 | 6 |
-| Baixa | Formalizar base legal e DPA para envio de fotos ao Google Vision | RS33 | R10 | 3, 6 |
+| Média | Ativar Dependabot e `npm audit` — **feito** (ativar alerts no GitHub) | RS35 | R13 | 6 |
+| Baixa | Formalizar base legal e DPA para envio de fotos ao Google Vision — **falta aceitar o DPA** | RS33 | R10 | 3, 6 |
 | Baixa | Adicionar `helmet` e monitoramento externo de disponibilidade | RS23, RS25 | R12 | 4 |
 
 Estas ações formam o backlog de "Controles de segurança (SEG)" da Unidade 2. O quadro de acompanhamento está em `docs/sheets/Riscos 5S.html`.
