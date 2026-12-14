@@ -235,7 +235,7 @@ jobs:
         run: for d in resultados/resultados-*; do [ -d "$d" ] && mv "$d" "resultados/${d#resultados/resultados-}"; done; ls -R resultados 2>/dev/null | head -50 || true
 
       - name: 🕑 Restaurar histórico de métricas
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: relatorios/historico.json
           key: historico-qualidade-${{ github.run_id }}
@@ -256,7 +256,7 @@ jobs:
           cat relatorios/manutencao.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: 💾 Salvar histórico de métricas
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: relatorios/historico.json
           key: historico-qualidade-${{ github.run_id }}
