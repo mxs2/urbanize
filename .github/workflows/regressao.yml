@@ -57,7 +57,7 @@ jobs:
             --coverageReporters=json-summary --coverageReporters=lcov --coverageReporters=text-summary \
             2>&1 | tee ../test-results/unitarios/unitarios.log
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: resultados-unitarios
@@ -113,7 +113,7 @@ jobs:
           npm run test:bdd -- --format junit:../test-results/api/junit-bdd.xml 2>&1 | tee ../test-results/api/bdd.log
           cp ../tests/bdd/reports/cucumber-report.json ../test-results/api/ || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: resultados-api
@@ -192,7 +192,7 @@ jobs:
           npm test -- --grep @quarentena --pass-with-no-tests --output test-results-quarentena 2>&1 | tee ../test-results/e2e/quarentena.log
           cp results/junit-quarentena.xml ../test-results/e2e/ || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
           name: resultados-e2e
@@ -261,7 +261,7 @@ jobs:
           path: relatorios/historico.json
           key: historico-qualidade-${{ github.run_id }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: relatorios-qualidade
           path: relatorios/
